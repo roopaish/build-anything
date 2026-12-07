@@ -1,0 +1,7 @@
+# Applied on top of docker-compose.yml by every deploy script (deploy/lib.sh: dc).
+# On the server Postgres is reached only through the internal `data` network: no published port,
+# and no ordinary bridge network that would give it a route to the internet.
+services:
+  db:
+    ports: !reset []
+    networks: !override [data]

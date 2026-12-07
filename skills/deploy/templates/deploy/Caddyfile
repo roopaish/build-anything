@@ -1,0 +1,112 @@
+# TLS certificates are fetched and renewed automatically once DNS points here.
+# Hostnames come from the env file. Behind Dokploy (deploy/dokploy) Traefik holds the certificates: SITE_SCHEME=http://
+# serves plain HTTP on :80, and TRUSTED_PROXIES=private_ranges takes the visitor's address from Traefik's X-Forwarded-For.
+# On a plain VPS both stay unset.
+{
+	log {
+		# The health check asks every few seconds.
+		exclude admin.api
+	}
+	servers {
+		trusted_proxies static {$TRUSTED_PROXIES:127.0.0.1/32}
+		client_ip_headers X-Forwarded-For
+		# Read right to left, so a forged address the client put in front is never used.
+		trusted_proxies_strict
+	}
+}
+
+(common) {
+	encode zstd gzip
+	header {
+		# Every host is on one domain, so subdomains are covered too.
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+}
+
+# One single-page web app, files in /srv/<name>. Usage: import spa <name>
+# List every third-party origin the app loads (sign-in providers, analytics) in the CSP explicitly.
+(spa) {
+	import common
+	header {
+		X-Frame-Options DENY
+		Permissions-Policy "geolocation=(), camera=(), microphone=(), payment=(), usb=()"
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; font-src 'self' data:; connect-src 'self' https://{$API_HOST}; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+	}
+	# The page names the current bundle, so it's always checked; hashed files never change.
+	@page not path /assets/* /_expo/* /.well-known/*
+	header @page Cache-Control no-cache
+	header /assets/* Cache-Control "public, max-age=31536000, immutable"
+	header /_expo/* Cache-Control "public, max-age=31536000, immutable"
+
+	# App links and universal links. Missing files are a 404, never the app's page.
+	handle /.well-known/* {
+		root * /srv/well-known/{args[0]}
+		uri strip_prefix /.well-known
+		header Content-Type application/json
+		header Cache-Control "public, max-age=3600"
+		file_server
+	}
+	# A missing script is a 404 too; answering it with HTML only hides the problem.
+	@static path /assets/* /_expo/*
+	handle @static {
+		root * /srv/{args[0]}
+		file_server
+	}
+	handle {
+		root * /srv/{args[0]}
+		try_files {path} /index.html
+		file_server
+	}
+	handle_errors {
+		header Cache-Control no-store
+		respond "{err.status_code}" {err.status_code}
+	}
+}
+
+{$SITE_SCHEME}{$API_HOST} {
+	import common
+	header X-Frame-Options DENY
+	# API docs stay private in production.
+	@private path /docs /docs/* /swagger.json /openapi.json
+	respond @private 404
+	request_body {
+		max_size 6MB
+	}
+	reverse_proxy {$API_UPSTREAM:api:8080} {
+		# Replace, don't append, so a client can't spoof its address past rate limits.
+		header_up X-Forwarded-For {client_ip}
+		# Server-sent events must not be buffered.
+		flush_interval -1
+	}
+}
+
+# One block per web app in WEB_APPS.
+{$SITE_SCHEME}{$WEB_HOST} {
+	import spa web
+}
+
+# Optional: a static marketing site and the bare-domain redirect. Delete if there is none.
+# {$SITE_SCHEME}{$ROOT_HOST} {
+# 	import common
+# 	redir https://{$SITE_HOST}{uri} 308
+# }
+#
+# {$SITE_SCHEME}{$SITE_HOST} {
+# 	import common
+# 	header X-Frame-Options DENY
+# 	header Content-Security-Policy "default-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+# 	root * /srv/site
+# 	# One address per page: /terms, not /terms.html or /terms/.
+# 	redir /index.html / 308
+# 	@untidy path_regexp page ^/([a-z0-9-]+)(/|\.html)$
+# 	redir @untidy /{re.page.1} 308
+# 	try_files {path} {path}.html
+# 	file_server
+# 	handle_errors 404 {
+# 		rewrite * /404.html
+# 		file_server
+# 	}
+# }

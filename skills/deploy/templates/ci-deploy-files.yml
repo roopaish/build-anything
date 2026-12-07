@@ -1,0 +1,22 @@
+# A job for .github/workflows/ci.yml: the deploy files are code too, so CI checks them on every push.
+  deploy-files:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Shell scripts
+        run: shellcheck -x deploy/*.sh deploy/backup/*.sh
+      - name: Compose files
+        run: |
+          docker compose --env-file .env.example --profile prod config -q
+          docker compose -f deploy/dokploy/compose.yml --env-file .env.example config -q
+      - name: Caddyfile
+        run: >-
+          docker run --rm -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro"
+          -e API_HOST=api.x.test -e WEB_HOST=app.x.test
+          caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile
+      - name: Images build and native modules load
+        run: |
+          docker build -f apps/api/Dockerfile -t app-api:ci .
+          # e.g. image tools with native binaries:
+          # docker run --rm app-api:ci bun -e 'await import("sharp")'
+          docker build -t app-backup:ci deploy/backup

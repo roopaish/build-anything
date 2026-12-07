@@ -1,0 +1,145 @@
+# Production on Dokploy. Compose path in Dokploy: deploy/dokploy/compose.yml.
+# Dokploy writes the Environment tab to .env next to this file; it is read for the ${...} values below and by the API.
+# Traefik (Dokploy's) holds the certificates and sends every host to `web` on port 80; Caddy in `web` then does what it
+# does on a plain VPS: security headers, the web apps, and the API behind it.
+# Replace "myapp" with your project's name (image names and the API's network alias).
+
+x-logs: &logs
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "5"
+
+x-api: &api
+  image: myapp-api:dokploy
+  build:
+    context: ../..
+    dockerfile: apps/api/Dockerfile
+  logging: *logs
+  init: true
+  read_only: true
+  tmpfs:
+    - /tmp
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  env_file:
+    - path: .env
+      required: false
+  environment:
+    NODE_ENV: production
+    PORT: 8080
+    DATABASE_URL: postgres://${POSTGRES_USER:-app}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-app}
+    UPLOAD_DIR: /data/uploads
+    # Only Caddy reaches the API, and it sets X-Forwarded-For itself.
+    TRUST_PROXY: "true"
+    BUN_RUNTIME_TRANSPILER_CACHE_PATH: "0"
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-app}
+    # No ports: only the API and migrations reach it, over the internal `data` network.
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-app} -d ${POSTGRES_DB:-app}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    stop_grace_period: 60s
+    mem_limit: ${DB_MEMORY:-1g}
+    shm_size: 128m
+    security_opt: ["no-new-privileges:true"]
+    logging: *logs
+    networks: [data]
+
+  # Applies migrations once and exits; the API starts only after it succeeds.
+  # SEED_DEMO=1 (staging only) also loads demo data, once, into an empty database.
+  migrate:
+    <<: *api
+    restart: "no"
+    command: ["sh", "-c", "bun src/db/migrate.ts && if [ \"$${SEED_DEMO:-0}\" = 1 ]; then bun src/db/seed.ts --if-empty; fi"]
+    healthcheck:
+      disable: true
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [data]
+
+  api:
+    <<: *api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    volumes:
+      - uploads:/data/uploads
+    expose:
+      - "8080"
+    stop_grace_period: 30s
+    mem_limit: ${API_MEMORY:-1g}
+    networks:
+      data:
+      edge:
+        # Caddy calls it by this name: plain `api` could resolve to another app's container on dokploy-network.
+        aliases: [myapp-api]
+
+  # Point every domain at this service, port 80, in Dokploy's Domains tab.
+  web:
+    image: myapp-web:dokploy
+    build:
+      context: ../..
+      dockerfile: deploy/dokploy/web.Dockerfile
+      args:
+        PUBLIC_URL: https://${API_HOST:?set API_HOST}
+      secrets: [env]
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      SITE_SCHEME: http://
+      TRUSTED_PROXIES: private_ranges
+      API_UPSTREAM: myapp-api:8080
+      API_HOST: ${API_HOST}
+      WEB_HOST: ${WEB_HOST:?set WEB_HOST}
+    expose:
+      - "80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1:2019/config/"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+    stop_grace_period: 15s
+    mem_limit: 256m
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /data
+      - /config
+    logging: *logs
+    networks: [edge]
+
+secrets:
+  env:
+    file: ./.env
+
+networks:
+  # No way out: the database and what talks to it.
+  data:
+    internal: true
+  # Caddy to the API; also the API's way out to email, SMS and payment providers.
+  edge:
+
+volumes:
+  pgdata:
+  uploads:
