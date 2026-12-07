@@ -1,6 +1,6 @@
 ---
 name: ui-build-iterate
-description: Build any user interface and iterate on it with evidence - set a direction (product, character, world, moments, signature), define tokens and shared primitives, build screen by screen, shoot before/after screenshots in light and dark at phone and desktop sizes, compare against real references, and loop through critique until 10/10. Use whenever building, restyling or reviewing screens, for web, Expo or desktop.
+description: Build any user interface and iterate on it with evidence - set a direction (product, character, world, moments, signature), research similar UIs on Pinterest and Dribbble in the browser, define tokens and shared primitives, build screen by screen, shoot before/after screenshots in light and dark at phone and desktop sizes, compare against real references, and loop through critique until 10/10. Use whenever building, restyling or reviewing screens, for web, Expo or desktop.
 ---
 
 # Build UI, then iterate
@@ -13,15 +13,25 @@ Write five lines at the top of `docs/critique/<app>.md`:
 
 - **Product**: what it does, in one sentence a user would say.
 - **Character**: three adjectives ("dependable, neighbourly, quick").
-- **World**: where it lives visually ("Kathmandu homes in daylight: pine green brand, real photos of the work, 3D category renders").
+- **World**: where it lives visually ("homes in daylight: a pine green brand, real photos of the work, 3D category renders").
 - **Moments**: the two or three places that deserve extra care (first screen, the confirmation, a returning user's next visit).
 - **Signature**: one detail that is yours and repeats ("arrival time with a small clock").
 
 Pick the brand colour for a reason ("pine, not purple, because the payment partner's button sits next to ours"). Write the reason in the theme file.
 
-## 2. References
+## 2. Research similar UIs
 
-Collect 5–10 real, current references (Dribbble, Pinterest, Mobbin, live competitor apps, Material 3 and iOS guidelines) and note what each one contributes, with links. Also note what you considered and left out, and why ("floating tab bar left out: covers content, three tabs read better docked").
+Before designing a screen, look at how others solved it. Do this in a browser (the built-in browser or Claude in Chrome), not from memory: trends move, and real shots beat imagined ones.
+
+1. **Search Pinterest and Dribbble** for the product type and the screen: `"<product type> app UI"`, `"<screen> mobile design"`, `"<screen> dashboard"`, `"<product type> landing page"`. Add the platform (iOS, Android, web, desktop) and the direction's character words ("calm", "playful", "dense"). Run 3–5 searches on each site.
+   - Pinterest: `https://www.pinterest.com/search/pins/?q=<query>`
+   - Dribbble: `https://dribbble.com/search/<query>` (shots, newest and popular)
+2. **Open the strongest results**, not just the grid. Read each one with page text and a screenshot, and note what it does well: layout, hierarchy, colour, type, a component, a detail.
+3. **Widen when it helps**: Mobbin or live competitor apps for real flows (Dribbble shots are often unshipped concepts), and the Material 3 and iOS guidelines for platform patterns.
+4. **Write it down** in `docs/critique/references.md`: 5–10 references, each with its link, a screenshot saved to `docs/critique/references/`, and the one thing it contributes. Also note what you considered and left out, and why ("floating tab bar left out: covers content, three tabs read better docked").
+5. **Take ideas, never the design.** Combine patterns into your own direction. Don't copy a shot's layout one to one, its illustrations, its photos or its branding.
+
+**Blocked?** Pinterest and Dribbble often show a sign-in wall, a "see more" modal or a bot check after a few pages. Don't try to get around it, don't make an account, and never type a password. Stop and ask the user to sign in in the same browser ("Pinterest wants a sign-in to show more results. Please sign in in the browser, then tell me to carry on"), wait for them to say it's done, then continue. If they'd rather not, carry on with the other site and what was visible, and say which searches were cut short.
 
 ## 3. Tokens and primitives
 

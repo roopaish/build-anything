@@ -5,6 +5,8 @@ description: Build marketing, help and legal pages as a fast static site (HTML, 
 
 # Landing pages
 
+Before designing, research similar landing pages on Pinterest and Dribbble in the browser (`ui-build-iterate`, step 2), and ask the user to sign in if a site blocks you.
+
 Default: **plain static files**. No framework, no build step beyond filling in a few company details. It loads fast, has nothing to patch, and runs under the strictest CSP. Reach for a framework only when the site needs heavy motion or WebGL (then use the `awwwards` skill, which picks Next.js or Astro) or hundreds of generated pages (then Astro).
 
 ## Layout

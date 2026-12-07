@@ -40,7 +40,7 @@ Then describe what you want ("a booking app for a small clinic", "a desktop mark
 | `landing-page` | Static marketing/legal site sharing the app's tokens |
 | `desktop-app` | GPUI vs Tauri vs Electron, and how to build each |
 | `security` | The checklist and SECURITY.md pattern, re-audit rounds |
-| `ui-build-iterate` | Direction, tokens, primitives, screenshots, before/after |
+| `ui-build-iterate` | Direction, Pinterest and Dribbble research, tokens, primitives, screenshots, before/after |
 | `critique-loop` | Rubrics, rounds and an independent reviewer until 10/10 |
 | `e2e` | Playwright + Maestro + API tests, always |
 

@@ -29,7 +29,7 @@ How to go from "I need X" to something shipped, tested and scored 10/10. The opi
 | `landing-page` | Marketing, legal and help pages. |
 | `desktop-app` | Desktop: Rust core + GPUI (the Discord route), Tauri or Electron. |
 | `security` | Every project, from the first endpoint. The checklist the security score uses. |
-| `ui-build-iterate` | Building any screen, then iterating with screenshots. |
+| `ui-build-iterate` | Building any screen: research similar UIs on Pinterest and Dribbble first, then iterate with screenshots. |
 | `critique-loop` | Scoring anything to 10/10 with an independent reviewer. |
 | `e2e` | Always. Playwright for web, Maestro for phones, API integration tests. |
 
